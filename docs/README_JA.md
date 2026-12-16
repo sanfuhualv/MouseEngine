@@ -1,6 +1,6 @@
 # MouseEngine
 
-**言語 / Language**: [简体中文](./README_ZH.md) | [English](../README.md) | 日本語
+**言語 / Language**: [简体中文](../README.md) | [English](./README_EN.md) | 日本語
 
 > この日本語ドキュメントは AI によって翻訳されています。実際の内容は中国語ドキュメントを基準とします。また、アプリ内の日本語翻訳は不完全、または一部不自然な場合があります。
 
@@ -19,7 +19,8 @@ MouseEngine は **Wallpaper Engine と連動して Windows のマウスカーソ
 - **壁紙との紐づけ UI**: Wallpaper Engine の壁紙とカーソルグループを視覚的に紐づけできます。
 - **プログラム別ホワイトリスト**: 特定のアプリに個別のカーソルグループを設定できます。ホワイトリストは壁紙ルールより優先されます。
 - **デフォルトへのフォールバック**: 壁紙が未設定の場合やテーマに問題がある場合、デフォルトのカーソルグループへ戻せます。
-- **システムトレイ常駐**: トレイメニューから設定画面の表示、一時停止/再開、設定変更、安全終了ができます。
+- **カーソル復元保護**: メモリ上で即時反映すると同時に Windows カーソルレジストリも同期し、外部のカーソル非表示ツールがシステム再読み込みを行った際もカーソルが失われないようにします。
+- **システムトレイ常駐とスマート起動**: 単一インスタンス制御に対応。手動起動や初回初期化完了後はメイン UI を自動で開き、Windows 自動起動（`--autostart`）時はトレイに静かに常駐します。
 - **マルチモニター対応**: マウスカーソルが存在するディスプレイに応じてカーソルを切り替えます。
 - **多言語 UI**: 現在、簡体中国語、英語、日本語に対応しています。
 
@@ -32,36 +33,38 @@ MouseEngine は **Wallpaper Engine と連動して Windows のマウスカーソ
 3. マウスがあるディスプレイで現在再生中の壁紙プロジェクト ID を解析します。
 4. 現在の前面アプリがホワイトリストに一致する場合、ホワイトリストのカーソルグループを優先します。
 5. それ以外の場合は、`config.toml` から壁紙 ID に対応するカーソルグループを探します。
-6. Windows API を使ってカーソルテーマを適用します。
+6. `setMouse.dll` を使って `SetSystemCursor` で即時反映しつつ、復元用のフォールバックとして Windows カーソルレジストリを同期します。
 7. 一致するルールがない場合、設定に応じてデフォルトのカーソルグループを使用します。
 
 ---
 
 ## 🚀 クイックスタート
 
-### 1. ダウンロードと展開
+### 1. ダウンロードとインストール
 
-GitHub Releases からリリース版の zip をダウンロードします。
+GitHub Releases からリリース版をダウンロードします：
 
-[MouseEngine-V1.1](https://github.com/quanmouren/MouseEngine/releases/download/V1.1/MouseEngine-V1.1-windows-x64.zip)
-
-ダウンロード後、MouseEngine を置きたい場所に展開してください。通常のユーザーディレクトリや専用のツールフォルダをおすすめします。管理者権限が必要なシステムディレクトリは避けてください。
+- **Windows インストーラー（推奨）**: [MouseEngine-Setup.exe](https://github.com/quanmouren/MouseEngine/releases/download/V1.2/MouseEngine-Setup.exe)  
+  管理者権限不要のユーザー単位インストール、`config.toml` と `mouses/` を保持したままの上書きアップグレード、スタートアップ登録、アンインストール時の標準カーソル復元に対応しています。
+- **ポータブル ZIP 版**: [MouseEngine-V1.2-windows-x64.zip](https://github.com/quanmouren/MouseEngine/releases/download/V1.2/MouseEngine-V1.2-windows-x64.zip)  
+  通常のユーザーディレクトリや専用フォルダに展開し（管理者権限が必要なシステムディレクトリは避けてください）、`MouseEngine.exe` をダブルクリックして起動します。
 
 ### 2. 初回起動
 
-展開したフォルダ内の `MouseEngine.exe` をダブルクリックします。
+インストーラー完了時に起動するか、ポータブル版の `MouseEngine.exe` をダブルクリックします。
 
 ![Welcome UI](./images/UI1_ja.png)
 
-初回起動時、MouseEngine は Wallpaper Engine のインストールパスを自動で探します。パスを確認したら、「確認して続行」をクリックしてください。その後、アプリはバックグラウンドで動作し、システムトレイに常駐します。
+初回起動時、MouseEngine は Wallpaper Engine のインストールパスを自動で探します。パスを確認して「確認して続行」をクリックすると、初期化完了後にメイン UI が自動で開き、システムトレイに常駐します。  
+以降、手動でショートカットを起動するとメイン UI が開くか前面に表示され、Windows 自動起動時はトレイに静かに常駐します。
 
-トレイ内の `MouseEngine` アイコンを右クリックすると、メインメニューを開けます。
+トレイ内の `MouseEngine` アイコンを右クリックしてメニューを開くこともできます：
 
 ![Menu](./images/menu_ja.png)
 
 ### 3. カーソルグループの設定
 
-メニュー左側の `カーソルグループ` タブをクリックします。
+画面左側の `カーソルグループ` タブをクリックします。
 
 ![Cursor Group UI](./images/UI2_ja.png)
 
@@ -69,7 +72,7 @@ GitHub Releases からリリース版の zip をダウンロードします。
 
 ### 4. 壁紙とカーソルグループの紐づけ
 
-メニュー左側の `壁紙の紐付け` タブをクリックします。
+画面左側の `壁紙の紐付け` タブをクリックします。
 
 ![Binding UI](./images/UI3_ja.png)
 
@@ -77,11 +80,11 @@ GitHub Releases からリリース版の zip をダウンロードします。
 
 ### 5. 設定
 
-トレイメニューから `設定` を開きます。
+左メニューまたはトレイメニューから `設定` を開きます。
 
 ![Settings UI](./images/UI4_ja.png)
 
-設定画面では Wallpaper Engine のパス、スタートアップ、デフォルトカーソルグループ、フルスクリーン時の一時停止、言語、プログラム別ホワイトリストを設定できます。
+設定画面では Wallpaper Engine のパス、スタートアップ、デフォルトカーソルグループ、フルスクリーン時の一時停止、厳密なウィンドウ判定、言語、フルバックアップのインポート/エクスポート、プログラム別ホワイトリストを設定できます。
 
 ---
 
@@ -111,33 +114,43 @@ python main.py
 
 ---
 
-## 🔧 プロジェクト構成（参考）
+## 🔧 詳細説明
+
+### Windows リリースパッケージとインストーラーのビルド
+
+リポジトリのルートディレクトリで実行します：
+
+- 検証済みポータブルディレクトリと ZIP のみ生成：`py -3.12 src/build_release.py`
+- Inno Setup インストーラー（`-Setup.exe`）も同時生成：`py -3.12 src/build_release.py --installer`
+
+ビルドは独立した仮想環境で単一の `MouseEngine.spec` から 5 つの exe を生成し、リソース配置・依存関係・フリーズ版セルフチェックを自動で検証します。
+
+### 📁 プロジェクト構成（参考）
 
 ```text
 MouseEngine/
 │
-├─ README.md                         # 英語ドキュメント
+├─ README.md                         # 簡体中国語ドキュメント（デフォルト）
 ├─ LICENSE.txt                       # オープンソースライセンス
 ├─ FINAL_THIRD_PARTY_NOTICES.txt     # サードパーティ依存関係のライセンス表記
 ├─ requirements.txt                  # Python 依存関係
-├─ setMouse.dll                      # Windows カーソル適用ネイティブライブラリ
 ├─ docs/
-│  ├─ README_ZH.md                   # 中国語ドキュメント
+│  ├─ README_EN.md                   # 英語ドキュメント
 │  ├─ README_JA.md                   # 日本語ドキュメント
 │  └─ images/                        # 中 / 英 / 日ドキュメントのスクリーンショットとロゴ
 │
 └─ src/                              # ⭐ アプリの実行ディレクトリ。コマンドライン起動時はこのディレクトリに入ってください
-   ├─ main.py                        # メイン入口: リスナー、トレイメニュー、一時停止/終了
+   ├─ main.py                        # メイン入口: 単一インスタンス制御、リスナー、トレイメニュー、一時停止/終了
    ├─ Initialize.py                  # 初回起動初期化と設定修復
-   ├─ WelcomeUI.py                   # 初回起動ウィザードと旧バージョン整理確認
+   ├─ WelcomeUI.py                   # 初回起動ウィザード
    ├─ NewUI.py                       # 統合コントロールセンター入口
    ├─ mainUIWeb.py                   # 壁紙とカーソルグループ紐づけ画面 API
    ├─ mouseUI.py                     # カーソルグループエディタ API
    ├─ settingsUIWeb.py               # 設定画面 API
    ├─ getActiveWallpaper.py          # playliststate ベースの現在の壁紙/ディスプレイ読み取り
    ├─ getWallpaperConfig.py          # Wallpaper Engine 設定の解析
-   ├─ setMouse.py                    # Windows カーソルテーマ適用ロジック
-   ├─ mouses.py                      # カーソルグループの保存/読み込みとディスプレイ対応
+   ├─ setMouse.py                    # Windows カーソル適用とレジストリ同期ロジック
+   ├─ mouses.py                      # カーソルグループの保存/読み込み、バックアップ、ディスプレイ対応
    ├─ i18n_utils.py                  # Python 側の言語読み書きとトレイ翻訳ユーティリティ
    ├─ path_utils.py                  # ソース実行とパッケージ版に対応した統一パス処理
    ├─ Tlog.py                        # ログモジュール
@@ -145,10 +158,13 @@ MouseEngine/
    ├─ cur_to_png.py                  # cur カーソルのプレビュー変換
    ├─ mouse_probe.dll                # ウィンドウ/マウス位置のディスプレイ検出ネイティブライブラリ
    ├─ playliststate_reader.dll       # Wallpaper Engine playliststate 読み取りネイティブライブラリ
+   ├─ setMouse.dll                   # Windows カーソル適用・レジストリ同期ネイティブライブラリ
    ├─ config.toml                    # メイン設定ファイル
    ├─ temp_storage.toml              # 実行時一時状態
    ├─ version.toml                   # アプリのバージョン情報
-   ├─ *.spec                         # PyInstaller パッケージ設定
+   ├─ MouseEngine.spec               # 5 つの exe 共通の PyInstaller 設定
+   ├─ build_release.py               # 自動検証付きリリース・インストーラービルド入口
+   ├─ release_tools/                 # リソースポリシー、依存ロック、セルフチェック、Inno Setup スクリプト
    │
    ├─ mouses/                        # カーソルグループフォルダ。各サブディレクトリが1セットのカーソルテーマ
    │
@@ -173,8 +189,7 @@ MouseEngine/
    └─ native/                        # ネイティブ DLL ソースコード
       ├─ mouse_probe.c               # ウィンドウ/マウス位置のディスプレイ検出
       ├─ playliststate_reader.c      # playliststate.bin の解析
-      └─ setMouse.c                  # システムカーソル適用
-
+      └─ setMouse.c                  # システムカーソル適用とレジストリ同期
 ```
 
 ---
@@ -267,7 +282,7 @@ Wait = "wait.ani"
 - アプリが Windows のデスクトップセッション内で実行されているか確認してください。
 - ソースコードから実行している場合、`pystray` と `Pillow` がインストールされているか確認してください。
 - セキュリティソフトがトレイプログラムをブロックしていないか確認してください。
-- パッケージ版の場合、展開先フォルダのファイルがすべて揃っているか確認してください。`MouseEngine.exe` だけをコピーしないでください。
+- ポータブル版の場合、展開先フォルダのファイルがすべて揃っているか確認してください。`MouseEngine.exe` だけをコピーしないでください。
 
 ### Q2: `portalocker not installed` と表示されます。
 
@@ -296,9 +311,9 @@ pip install portalocker
 
 「設定」画面を開き、言語オプションで `简体中文`、`English`、または `日本語` を選択してください。
 
-### Q5: バージョン更新時に自動でダウンロード/インストールされますか？
+### Q5: 新しいバージョンへ更新するには？
 
-現在のバージョンには自動オンラインアップデート機能はありません。GitHub Releases から最新のリリースパッケージをダウンロードし、手動で置き換えてください。
+現在のバージョンには自動オンラインダウンロード機能はありません。GitHub Releases から最新版の Windows インストーラー（`Setup.exe`）をダウンロードして実行すると、実行中のプロセスを自動終了し、`config.toml` とカスタム `mouses/` を保持したまま上書きアップグレードできます。ポータブル ZIP 版は手動でファイルを置き換えてください。
 
 ---
 

@@ -13,16 +13,8 @@ def get_project_root() -> str:
         # 在打包环境中，返回exe文件所在的目录
         return os.path.dirname(os.path.abspath(sys.executable))
     
-    # 获取当前文件所在目录
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    
-    # 检查是否在_internal目录中
-    if '_internal' in current_dir:
-        # 如果在_internal目录中，返回上一级目录
-        return os.path.dirname(current_dir)
-    
-    # 否则返回当前目录
-    return current_dir
+    # 源码环境始终以src为根
+    return os.path.dirname(os.path.abspath(__file__))
 
 def resolve_path(path: str) -> str:
     """

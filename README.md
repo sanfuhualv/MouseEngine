@@ -1,106 +1,108 @@
 # MouseEngine
 
-**Language / 语言**: [简体中文](./docs/README_ZH.md) | English | [日本語](./docs/README_JA.md)
+**语言 / Language**: 简体中文 | [English](./docs/README_EN.md) | [日本語](./docs/README_JA.md)
 
-MouseEngine is a **Windows cursor auto-switching tool for Wallpaper Engine**.
-
-It reads the Wallpaper Engine wallpaper currently active on your display and automatically switches to the matching cursor theme.
+MouseEngine 是一个 **基于 Wallpaper Engine 的 Windows 鼠标指针自动切换工具**。  
+它会根据当前显示器正在使用的 Wallpaper Engine 壁纸，自动切换到对应的鼠标指针主题。
 
 ![Logo](./docs/images/logo.jpg "MouseEngine Logo")
 
 ---
 
-## ✨ Features
+## ✨ 功能特性
 
-- **Wallpaper-driven cursor switching**: Reads the current Wallpaper Engine wallpaper ID and applies the bound cursor group automatically.
-- **Cursor group management**: Create, import, and edit cursor themes. Supports `.cur` / `.ani` cursor files.
-- **Wallpaper binding UI**: Bind Wallpaper Engine wallpapers to cursor groups through a visual interface.
-- **Program whitelist**: Bind cursor groups to specific applications. Whitelist rules take priority over wallpaper rules.
-- **Default fallback**: Fall back to a default cursor group when a wallpaper is not bound or a cursor theme is invalid.
-- **System tray resident mode**: Open configuration pages, pause/resume switching, adjust settings, and exit safely from the tray menu.
-- **Multi-monitor support**: Switches cursors based on the display where the mouse pointer is located.
-- **Multi-language UI**: Currently supports Simplified Chinese, English, and Japanese.
-
----
-
-## 🧩 How It Works
-
-1. Reads the Wallpaper Engine installation / configuration path from `config.toml`.
-2. Uses `playliststate_reader.dll` to read Wallpaper Engine's runtime `playliststate.bin`.
-3. Resolves the wallpaper project ID currently playing on the display where the mouse is located.
-4. If the foreground program matches the whitelist, the whitelist cursor group is used first.
-5. Otherwise, looks up the matching cursor group in `config.toml`.
-6. Applies the cursor theme through Windows APIs.
-7. If no rule matches, the app uses the default cursor group depending on the current settings.
+- **壁纸驱动光标切换**：读取 Wallpaper Engine 当前壁纸 ID，并自动应用绑定的鼠标组。
+- **鼠标组管理**：可创建、导入、编辑鼠标指针主题，支持 `.cur` / `.ani` 光标文件。
+- **壁纸绑定界面**：以可视化方式为 Wallpaper Engine 壁纸绑定鼠标组。
+- **程序白名单**：为指定应用单独绑定鼠标组，白名单优先于壁纸规则。
+- **默认回退机制**：壁纸未绑定或主题异常时，可回退到默认鼠标组。
+- **光标恢复兜底**：内存即时应用光标并同步更新系统光标注册表，避免外部隐藏光标软件触发系统重载后光标丢失或不可见。
+- **系统托盘常驻与智能启动**：支持单实例互斥；手动启动或首次初始化完成后自动打开主界面，开机自启（`--autostart`）静默驻留托盘。
+- **多显示器适配**：光标可按照鼠标所在显示器切换。
+- **多语言界面**：现支持简体中文、英语、日语。
 
 ---
 
-## 🚀 Quick Start
+## 🧩 工作原理
 
-### 1. Download and Extract
-
-Download the release package from GitHub Releases:
-
-[MouseEngine-V1.1](https://github.com/quanmouren/MouseEngine/releases/download/V1.1/MouseEngine-V1.1-windows-x64.zip)
-
-After downloading, extract the package to the directory where you want to keep MouseEngine. A normal user directory or a dedicated tools directory is recommended. Avoid system directories that require administrator permission to write files.
-
-### 2. First Launch
-
-Double-click `MouseEngine.exe` in the extracted directory.
-
-![Welcome UI](./docs/images/UI1_en.png)
-
-On first launch, MouseEngine will try to locate your Wallpaper Engine installation path automatically. After confirming the path, click "Confirm and Continue". The app will then run in the background and stay in the system tray.
-
-Right-click the `MouseEngine` tray icon to open the main menu.
-
-![Menu](./docs/images/menu_en.png)
-
-### 3. Configure Cursor Groups
-
-Click the `Mouse Groups` tab on the left side of the menu.
-
-![Cursor Group UI](./docs/images/UI2_en.png)
-
-Here you can create, import, and edit cursor groups. Each cursor group represents a Windows cursor theme.
-
-### 4. Bind Wallpapers to Cursor Groups
-
-Click the `Wallpaper Binding` tab on the left side of the menu.
-
-![Binding UI](./docs/images/UI3_en.png)
-
-Installed Wallpaper Engine wallpapers are shown on the left. Select a wallpaper, then bind the cursor group you want to use on the right.
-
-### 5. Settings
-
-Click `Settings` in the tray menu.
-
-![Settings UI](./docs/images/UI4_en.png)
-
-The settings page lets you configure the Wallpaper Engine path, startup behavior, default cursor group, fullscreen pause, language, and program whitelist.
+1. 从 `config.toml` 读取 Wallpaper Engine 的安装 / 配置路径。
+2. 通过 `playliststate_reader.dll` 读取 Wallpaper Engine 运行时的 `playliststate.bin`。
+3. 根据鼠标所在显示器，解析该显示器当前正在播放的壁纸项目 ID。
+4. 如当前前台程序命中白名单，则优先使用白名单绑定的鼠标组。
+5. 否则在 `config.toml` 中查找壁纸 ID 对应的鼠标组。
+6. 调用 `setMouse.dll` 优先通过 `SetSystemCursor` 立即生效，并同步写入系统光标注册表作为外部恢复时的兜底。
+7. 若无匹配项，则根据设置决定是否使用默认鼠标组。
 
 ---
 
-## 🛠 Run From Source
+## 🚀 快速使用
 
-> For developers or users who want to run MouseEngine directly from source.
+### 1. 下载与安装
 
-### 1. Clone the Repository
+从 GitHub Releases 下载正式版：
+
+- **Windows 安装程序（推荐）**：[MouseEngine-Setup.exe](https://github.com/quanmouren/MouseEngine/releases/download/V1.2/MouseEngine-Setup.exe)  
+  支持免管理员用户级安装、原地覆盖升级（自动保留配置与鼠标组）、开机自启以及卸载时自动恢复系统默认光标。
+- **绿色便携压缩包**：[MouseEngine-V1.2-windows-x64.zip](https://github.com/quanmouren/MouseEngine/releases/download/V1.2/MouseEngine-V1.2-windows-x64.zip)  
+  下载后解压到普通用户目录或独立工具目录（避免放到需要管理员权限写入的系统目录），双击 `MouseEngine.exe` 即可运行。
+
+### 2. 首次启动
+
+运行安装程序后勾选“运行 MouseEngine”，或双击便携版目录中的 `MouseEngine.exe`。
+
+![欢迎向导UI](./docs/images/UI1.png)
+
+首次启动时，程序会尝试自动查找 Wallpaper Engine 的安装路径。确认路径无误后，点击“确认并继续”，初始化完成后会自动打开主控制界面并在系统托盘中常驻。  
+之后用户主动双击快捷方式会直接打开或激活主界面，开机自启则会静默驻留托盘。
+
+右键托盘中的 `MouseEngine` 图标，也可以打开主要功能菜单：
+
+![menu](./docs/images/menu.png)
+
+### 3. 配置鼠标组
+
+点击主界面左侧的 `鼠标组` 选项卡。
+
+![UI](./docs/images/UI2.png)
+
+在这里可以创建、导入、编辑鼠标组。每个鼠标组对应一套 Windows 鼠标指针配置。
+
+### 4. 绑定壁纸与鼠标组
+
+点击主界面左侧的 `壁纸绑定` 选项卡。
+
+![UI](./docs/images/UI3.png)
+
+左侧会显示 Wallpaper Engine 中已安装的壁纸。选择壁纸后，在右侧为其绑定需要使用的鼠标组即可。
+
+### 5. 程序设置
+
+点击主界面左侧或托盘菜单中的 `设置`。
+
+![UI](./docs/images/UI4.png)
+
+设置页可配置 Wallpaper Engine 路径、开机自启、默认光标组、全屏暂停、严格窗口判定、语言、完整备份导入导出和程序白名单。
+
+---
+
+## 🛠 从源码运行
+
+> 面向开发者或希望直接从源码运行的用户。
+
+### 1. 克隆仓库
 
 ```bash
 git clone https://github.com/quanmouren/MouseEngine.git
 cd MouseEngine
 ```
 
-### 2. Install Dependencies
+### 2. 安装依赖
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Start the App
+### 3. 启动程序
 
 ```bash
 cd src
@@ -109,143 +111,155 @@ python main.py
 
 ---
 
-## 🔧 Project Structure (Reference)
+## 🔧 详细说明
+
+### 构建 Windows 发布包与安装程序
+
+在仓库目录运行：
+
+- 仅构建纯净发布目录与便携 ZIP：`py -3.12 src/build_release.py`
+- 同时构建 Inno Setup 安装程序（`-Setup.exe`）：`py -3.12 src/build_release.py --installer`
+
+构建会使用独立环境，通过同一份 `MouseEngine.spec` 生成五个 exe，并自动检查资源布局、依赖与冻结自检。
+
+### 📁 项目目录结构（参考）
 
 ```text
 MouseEngine/
 │
-├─ README.md                         # English project documentation
-├─ LICENSE.txt                       # Open-source license
-├─ FINAL_THIRD_PARTY_NOTICES.txt     # Third-party dependency license notices
-├─ requirements.txt                  # Python dependencies
-├─ setMouse.dll                      # Native library for Windows cursor application
+├─ README.md                         # 简体中文项目说明与使用文档（默认）
+├─ LICENSE.txt                       # 开源许可证
+├─ FINAL_THIRD_PARTY_NOTICES.txt     # 第三方依赖许可证汇总
+├─ requirements.txt                  # Python 依赖列表
 ├─ docs/
-│  ├─ README_ZH.md                   # Chinese documentation
-│  ├─ README_JA.md                   # Japanese documentation
-│  └─ images/                        # ZH / EN / JA doc screenshots and logo
+│  ├─ README_EN.md                   # English documentation
+│  ├─ README_JA.md                   # 日本語ドキュメント
+│  └─ images/                        # 中 / 英 / 日文档截图与 Logo
 │
-└─ src/                              # ⭐ App runtime directory — cd here when launching via CLI
-   ├─ main.py                        # Main entry: listener, tray menu, pause/exit
-   ├─ Initialize.py                  # First-launch initialization and config repair
-   ├─ WelcomeUI.py                   # First-launch wizard and old-version cleanup confirmation
-   ├─ NewUI.py                       # Unified control center entry
-   ├─ mainUIWeb.py                   # Wallpaper & cursor group binding UI API
-   ├─ mouseUI.py                     # Cursor group editor API
-   ├─ settingsUIWeb.py               # Settings UI API
-   ├─ getActiveWallpaper.py          # playliststate-based current wallpaper / display reader
-   ├─ getWallpaperConfig.py          # Parses Wallpaper Engine configuration
-   ├─ setMouse.py                    # Windows cursor theme application logic
-   ├─ mouses.py                      # Cursor group save/load and display mapping
-   ├─ i18n_utils.py                  # Python-side language read/write and tray translation utilities
-   ├─ path_utils.py                  # Unified path handling, compatible with source and packaged builds
-   ├─ Tlog.py                        # Logging module
-   ├─ ani_to_gif.py                  # .ani cursor preview conversion
-   ├─ cur_to_png.py                  # .cur cursor preview conversion
-   ├─ mouse_probe.dll                # Native library for window/mouse display detection
-   ├─ playliststate_reader.dll       # Native library for Wallpaper Engine playliststate reading
-   ├─ config.toml                    # Main configuration file
-   ├─ temp_storage.toml              # Runtime temporary state
-   ├─ version.toml                   # App version information
-   ├─ *.spec                         # PyInstaller packaging configs
+└─ src/                              # ⭐ 程序运行目录，命令行启动请先进入此目录
+   ├─ main.py                        # 主入口：单实例互斥、监听器、托盘菜单、暂停/退出
+   ├─ Initialize.py                  # 首次启动初始化与配置修复
+   ├─ WelcomeUI.py                   # 首次启动向导
+   ├─ NewUI.py                       # 统一控制中心入口
+   ├─ mainUIWeb.py                   # 壁纸与鼠标组绑定界面 API
+   ├─ mouseUI.py                     # 鼠标组编辑器 API
+   ├─ settingsUIWeb.py               # 设置界面 API
+   ├─ getActiveWallpaper.py          # 基于 playliststate 的当前壁纸 / 显示器读取
+   ├─ getWallpaperConfig.py          # 解析 Wallpaper Engine 配置
+   ├─ setMouse.py                    # Windows 鼠标指针应用与注册表兜底同步
+   ├─ mouses.py                      # 鼠标组保存、读取、备份与显示器映射
+   ├─ i18n_utils.py                  # Python 侧语言读取、写入与托盘翻译
+   ├─ path_utils.py                  # 统一路径解析，兼容源码与打包环境
+   ├─ Tlog.py                        # 日志模块
+   ├─ ani_to_gif.py                  # ani 光标预览转换
+   ├─ cur_to_png.py                  # cur 光标预览转换
+   ├─ mouse_probe.dll                # 窗口 / 鼠标所在显示器探测原生库
+   ├─ playliststate_reader.dll       # Wallpaper Engine playliststate 读取原生库
+   ├─ setMouse.dll                   # Windows 光标应用与注册表同步原生库
+   ├─ config.toml                    # 主配置文件
+   ├─ temp_storage.toml              # 运行时临时状态
+   ├─ version.toml                   # 程序版本信息
+   ├─ MouseEngine.spec               # 五个 exe 共用的一份 PyInstaller 配置
+   ├─ build_release.py               # 带自动验证的发布与安装程序构建入口
+   ├─ release_tools/                 # 资源清单、依赖锁、冻结自检与 Inno Setup 脚本
    │
-   ├─ mouses/                        # Cursor group directory — each subfolder is a cursor theme set
+   ├─ mouses/                        # 鼠标组目录，每个子目录是一套光标主题
    │
    ├─ html/
-   │  ├─ NewUI.html                  # Unified control center page
-   │  ├─ mainUIWeb.html              # Wallpaper binding page
-   │  ├─ mouseUI.html                # Cursor group editing page
-   │  ├─ settingsUI.html             # Settings page
-   │  ├─ welcomeUIWeb.html           # Welcome / initialization page
-   │  ├─ upgradeConfirm.html         # Upgrade confirmation page
-   │  ├─ js/                         # Page scripts, frontend i18n and pywebview bridge
-   │  ├─ css/                        # Page styles
-   │  ├─ components/                 # Reusable components
-   │  ├─ image/                      # Frontend image assets
-   │  └─ cache/                      # Preview cache
+   │  ├─ NewUI.html                  # 统一控制中心页面
+   │  ├─ mainUIWeb.html              # 壁纸绑定页面
+   │  ├─ mouseUI.html                # 鼠标组编辑页面
+   │  ├─ settingsUI.html             # 设置页面
+   │  ├─ welcomeUIWeb.html           # 欢迎 / 初始化页面
+   │  ├─ upgradeConfirm.html         # 升级确认页面
+   │  ├─ js/                         # 页面脚本、前端 i18n 与 pywebview 桥接
+   │  ├─ css/                        # 页面样式
+   │  ├─ components/                 # 复用组件
+   │  ├─ image/                      # 前端图片资源
+   │  └─ cache/                      # 预览图缓存
    │
-   ├─ lib/                           # Helper libraries
-   │  ├─ INFParser.py                # Parses .inf cursor theme files
-   │  ├─ imgObj_to_cur.py            # Exports 2D editor output to .cur
-   │  └─ get_monitor_by_cursor.py    # Identifies display by cursor position
+   ├─ lib/                           # 辅助库
+   │  ├─ INFParser.py                # 解析 .inf 光标主题文件
+   │  ├─ imgObj_to_cur.py            # 2D 编辑器导出 cur
+   │  └─ get_monitor_by_cursor.py    # 根据光标位置识别显示器
    │
-   └─ native/                        # Native DLL source code
-      ├─ mouse_probe.c               # Window / mouse-position display detection
-      ├─ playliststate_reader.c      # playliststate.bin parser
-      └─ setMouse.c                  # System cursor application
-
+   └─ native/                        # 原生 DLL 源码
+      ├─ mouse_probe.c               # 窗口 / 鼠标所在显示器探测
+      ├─ playliststate_reader.c      # playliststate.bin 解析
+      └─ setMouse.c                  # 系统光标应用与注册表兜底同步
 ```
 
 ---
 
-## ⚙ Configuration (config.toml)
+## ⚙ 配置说明（config.toml）
 
-### 1) Wallpaper Engine Config File Path
+### 1) Wallpaper Engine 配置文件路径
 
-The `[path]` section in `config.toml` stores the path to Wallpaper Engine's `config.json`:
+`config.toml` 中的 `[path]` 用于记录 Wallpaper Engine 的 `config.json` 路径：
 
 ```toml
 [path]
 wallpaper_engine_config = "D:/Steam/steamapps/common/wallpaper_engine/config.json"
 ```
 
-The first-launch wizard and the "Auto Detect / Browse Folder" options in the Settings page will write this path automatically.
+首次启动向导或「设置」页面中的“自动查找 / 浏览文件夹”会自动写入该路径。
 
 ---
 
-### 2) Wallpaper ID → Cursor Theme Mapping
+### 2) 壁纸 ID → 鼠标主题映射
 
 ```toml
 [wallpaper]
-3406760593 = "Dark Theme"
-3409595232 = "Light Theme"
+3406760593 = "深色主题"
+3409595232 = "浅色主题"
 ```
 
-Notes:
-- The left side is the Wallpaper Engine project ID.
-- The right side is the folder name under `mouses/<theme name>/`.
+说明：
+- 左边是 Wallpaper Engine 的项目 ID
+- 右边是 `mouses/<主题名>/` 的文件夹名
 
 ---
 
-### 3) Basic Settings
+### 3) 基础设置
 
 ```toml
 [config]
-enable_default_icon_group = true  #Whether to enable the default cursor group when no match is found.
-pause_on_fullscreen = false       #Whether to pause switching when a fullscreen program is detected.
-strict_window_judgment = false    #Whether to use stricter mouse-position-based window detection.
-show_more_menu = false            #Whether to show additional tray menu items.
+enable_default_icon_group = true  #未匹配到鼠标组时是否启用默认鼠标组。
+pause_on_fullscreen = false       #检测到全屏程序时是否暂停切换。
+strict_window_judgment = false    #是否使用更严格的鼠标所在窗口判定。
+show_more_menu = false            #是否显示更多托盘菜单项。
 language = "zh-CN"
-specified_mouse_group = ""        #Temporarily force a specific cursor group. Leave empty to disable forced selection.
-use_new_menu = true               #Whether to use the new unified tray menu entry.
+specified_mouse_group = ""        #临时指定使用的鼠标组，留空表示不强制指定。
+use_new_menu = true               #是否使用新版统一托盘菜单入口。
 ```
 
 ---
 
-### 4) Program Whitelist
+### 4) 程序白名单
 
 ```toml
 [program_whitelist]
-"Code.exe" = "Default"
-"Photoshop.exe" = "Design Cursor"
+"Code.exe" = "默认"
+"Photoshop.exe" = "设计用光标"
 ```
 
-Notes:
-- The left side is the process name.
-- The right side is the cursor group name.
-- When the current foreground program matches the whitelist, the whitelist rule is applied before wallpaper rules.
+说明：
+- 左边是进程名。
+- 右边是鼠标组名称。
+- 当前前台程序命中白名单时，将优先使用白名单绑定的鼠标组。
 
 ---
 
-## 🖱 Cursor Theme Structure
+## 🖱 鼠标主题结构说明
 
-Each cursor theme is a folder, for example:
+每个鼠标主题是一个文件夹，例如：
 
 ```text
-mouses/Dark Theme/
+mouses/深色主题/
 └─ config.toml
 ```
 
-Example:
+示例：
 
 ```toml
 [mouses]
@@ -254,118 +268,113 @@ Hand = "hand.cur"
 Wait = "wait.ani"
 ```
 
-(You can extend this with more entries according to your theme. Absolute and relative paths are both supported.)
+（实际可按你的主题配置扩展更多项，此值支持绝对路径和相对路径）
 
 ---
 
-## 🧪 FAQ
+## 🧪 常见问题（FAQ）
 
-### Q1: The system tray icon does not appear. What should I check?
+### Q1：系统托盘没有显示？
 
-- Make sure the app is running in a Windows desktop session.
-- If running from source, make sure `pystray` and `Pillow` are installed.
-- Check whether security software is blocking the tray program.
-- If using the packaged version, make sure the extracted directory is complete and you did not copy only `MouseEngine.exe`.
+- 确认程序运行在 Windows 桌面会话中。
+- 从源码运行时，确认已安装 `pystray` 和 `Pillow`。
+- 检查是否有安全软件拦截托盘程序。
+- 如果是绿色便携版，确认解压目录中文件完整，没有只单独复制 `MouseEngine.exe`。
 
-### Q2: Why do I see `portalocker not installed`?
+### Q2：提示 `portalocker not installed`？
 
-- This is an optional warning indicating the file lock library is not installed.
-- Single-instance usage usually works fine without it.
-- Install the library to dismiss the warning:
+- 这是可选警告：表示未安装文件锁库
+- 单实例使用通常可以忽略
+- 安装即可消除：
 
 ```bash
 pip install portalocker
 ```
 
-### Q3: Why does the cursor not change after the wallpaper changes? / Why is the cursor displayed incorrectly?
+### Q3：为什么壁纸切换后光标没有变化？/ 光标显示错误？
 
-- Make sure the Wallpaper Engine path is correct.
-- Make sure the target wallpaper has been bound to a cursor group.
-- Make sure the `.cur` / `.ani` files in the cursor group have valid paths.
-- If the current foreground program matches the whitelist, the whitelist rule takes priority over wallpaper rules.
-- If you are using multiple monitors, try the following troubleshooting steps:
-    - If you have adjusted Windows display settings, restart your computer.
-    - If you have reconnected any monitors, restart your computer.
-    - If your monitor supports dual modes and you have switched the dual-mode state since booting, restart your computer.
-    - If any monitor has been reconnected since booting, restart your computer.
-    - If you have switched display modes, restart your computer.
+- 确认 Wallpaper Engine 路径正确。
+- 确认目标壁纸已经绑定鼠标组。
+- 确认鼠标组中的 `.cur` / `.ani` 文件路径有效。
+- 如果当前前台程序命中白名单，白名单规则会优先于壁纸规则。
+- 如果你在使用多显示器，可以参考以下方案排除故障：
+    - 如果你调整过 Windows 的显示器设置，请重启计算机。
+    - 如果你重新连接过显示器，请重启计算机。
+    - 如果你的显示器支持双模，且在本次开机至当前时间切换过双模状态，请重启计算机。
+    - 如果你的显示器在本次开机至当前时间曾发生过重连，请重启计算机。
+    - 如果你切换过显示模式，请重启计算机。
 
-### Q4: How do I switch the UI language?
+### Q4：如何切换界面语言？
 
-Open the **Settings** page and select `Simplified Chinese`, `English`, or `Japanese` in the language option.
+打开「设置」页面，在“语言”选项中选择 `简体中文`、`English` 或 `日本語`。
 
-### Q5: Will updates be downloaded and installed automatically?
+### Q5：如何更新到新版本？
 
-The current version does not support automatic online updates. Please download the new release package from GitHub Releases and replace files manually.
+当前版本不提供后台自动联网下载。从 GitHub Releases 下载新版安装包（`Setup.exe`）直接运行即可自动关闭旧进程并原地覆盖升级（完整保留 `config.toml` 与自定义 `mouses/` 鼠标组）；便携 ZIP 版可直接替换程序文件。
 
 ---
 
-## 📜 License and Third-Party Notices
+## 📜 许可证与第三方声明
 
-This project uses a **Combined Licensing Model**. Different modules follow different licenses.
+本项目采用**组合授权模型 (Combined Licensing Model)**，不同功能模块遵循不同的授权协议。
 
-### 1. License Scope
+### 1. 授权划分
+为了平衡原创保护与社区集成，本项目代码划分为以下部分：
 
-To balance original-work protection and community integration, this project is divided into the following parts:
-
-| Module Type | Scope | License | Restrictions |
+| 模块类型 | 涵盖内容 | 采用协议 | 限制说明 |
 | :--- | :--- | :--- | :--- |
-| **Core logic** | Original algorithms, core workflows, and project-specific features | **MouseEngine Non-Commercial License** | Free projects, personal projects, learning, research, and open-source non-commercial projects may use it freely. Commercial use requires permission from the author. |
-| **Integration interfaces** | Wallpaper Engine integration, related UI, process monitoring, and system handle operations | **[BSD 3-Clause](https://opensource.org/licenses/BSD-3-Clause)** | Permissive license |
-| **Utility modules** | Independent small helper utilities | **[MIT](https://opensource.org/licenses/MIT)** | Highly permissive license |
+| **核心逻辑** | 独创算法、核心业务流、项目特有功能 | **MouseEngine Non-Commercial License** | 免费项目、个人项目、学习研究、开源非商业项目可自由使用；商业使用需获得作者许可 |
+| **联动接口** | 与 Wallpaper Engine 交互、Wallpaper Engine 相关UI、进程监控、系统句柄操作 | **[BSD 3-Clause](https://opensource.org/licenses/BSD-3-Clause)** | 宽松授权 |
+| **通用工具** | 独立的小型辅助工具函数 | **[MIT](https://opensource.org/licenses/MIT)** | 极度宽松 |
 
-> **Note**: The license of each file is identified by its `SPDX-License-Identifier` header. If a file does not clearly state MIT, BSD 3-Clause, or another license, it is licensed under the MouseEngine Non-Commercial License by default.
-
----
-
-### 2. Version and License Changes
-
-This project changed its license starting from **Alpha 2.0**, and deprecated **CC BY-NC-SA 4.0** for core logic starting from **V1.0**:
-
-* **V1.0 and later**: Uses the combined licensing model above. Core logic is licensed under the MouseEngine Non-Commercial License.
-* **Alpha 2.0 through versions before V1.0**: Some core logic was licensed under **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**. Already published CC-licensed code remains licensed under that license, and the granted rights are not withdrawn.
-* **Alpha 1.2 and earlier**: Remain under the **[BSD 3-Clause](https://opensource.org/licenses/BSD-3-Clause)** license. Permissions granted under previous licenses remain valid and are not withdrawn.
+> **注**：具体每个文件的授权情况，请参阅各文件头部的 `SPDX-License-Identifier` 标注。若某个文件没有单独标注 MIT、BSD 3-Clause 或其他许可证，则默认适用 MouseEngine Non-Commercial License。
 
 ---
 
-### 3. Disclaimers and Third-Party Rights
-
-* **Wallpaper content**: MouseEngine only identifies and reads wallpaper metadata. All wallpaper assets (images, videos, IDs, etc.) belong to their respective authors on Steam Workshop.
-* **No official affiliation**: This project is a personal project and is not affiliated with or endorsed by Wallpaper Engine or Steam.
-* **Software use**: This software is provided "as is", without warranty of any kind. The author is not liable for any system damage or legal disputes caused by using this software.
-
-For details, read the full **[LICENSE.txt](./LICENSE.txt)** file.
-
-- Project license: `LICENSE.txt`
-- Third-party notices: `FINAL_THIRD_PARTY_NOTICES.txt`
+### 2. 版本变更说明
+本项目自 **Alpha 2.0** 版本起进行了协议调整，并自 **V1.0** 版本起弃用 CC BY-NC-SA 4.0：
+* **V1.0 及后续版本**：采用上述组合授权模型，其中核心逻辑使用 MouseEngine Non-Commercial License。
+* **Alpha 2.0 至 V1.0 之前的版本**：核心逻辑曾采用 **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh)**。已发布版本的 CC 授权不会撤回，原有权利继续有效。
+* **Alpha 1.2 及更早版本**：仍遵循原有的 **[BSD 3-Clause](https://opensource.org/licenses/BSD-3-Clause)** 协议。如果您使用的是旧版本代码，原有权利继续有效且不可撤销。
 
 ---
 
-### 5. Interpretation of This License and Developer Rights
+### 3. 免责声明与第三方权利
+* **壁纸内容**：本软件联动功能仅用于识别和获取壁纸元数据。所有壁纸资产（图片、视频、ID 等）的版权归其在 Steam 创意工坊上的原作者所有。
+* **官方关联**：本项目为个人开发，与 Wallpaper Engine 或 Steam 官方无任何隶属或背书关系。
+* **软件使用**：本软件按“原样”提供，不附带任何形式的保证。作者不对因使用本软件导致的任何系统损害或法律纠纷负责。
 
-#### On the Irrevocability of Licenses:
-For previously released versions of this project, the license that applied at the time of release will not be revoked:
-- Code released under CC BY-NC-SA 4.0 — the public's already-granted rights to "non-commercial use, modification, and sharing" remain valid.
-- Files released under BSD 3-Clause or MIT continue to follow their respective licenses.
-- The author may adjust the licensing approach in future versions, but will not revoke rights already granted in previously released versions.
+更多详情，请阅读完整的 **[LICENSE.txt](./LICENSE.txt)** 文件。
 
-#### For Developers:
-* **Free development**: Core logic may be used freely in free projects, personal projects, learning, research, and open-source non-commercial projects. Commercial use requires permission from the author.
-
-* **Feature guarantees**: All content related to Wallpaper Engine integration (including main entry, UI, and necessary components) is licensed under BSD 3-Clause, and you may freely modify this content.
-
-* **In a nutshell**: As long as you are not profiting from it, you can modify it however you want.
+- 本项目许可证：`LICENSE.txt`
+- 第三方依赖声明：`FINAL_THIRD_PARTY_NOTICES.txt`
 
 ---
 
-## 🤝 Contributions and Feedback
+### 5. 对本许可证的解释与开发者权益说明
+#### 许可协议的不可撤销性说明：
+本项目已经发布过的版本，其当时适用的授权不会被撤回：
+- 已按 CC BY-NC-SA 4.0 发布的代码，公众已经获得的“非商业使用、修改、分享”权利继续有效；
+- 已按 BSD 3-Clause 或 MIT 发布的文件，仍遵循其对应许可证；
+- 本人可在后续版本调整授权方式，但不会撤回已发布版本中已经授予的权利。
 
-Issues and Pull Requests are welcome.
-If you encounter a problem, please attach runtime logs and `config.toml` (remember to redact private paths) if possible.
+#### 对开发者：
+* **自由开发**：免费项目、个人项目、学习研究、开源非商业项目均可自由使用核心逻辑；商业使用需获得作者许可。
+
+* **功能保障**：关于与 Wallpaper Engine 联动相关内容均使用 BSD 3-Clause 许可证，包括主 main、UI 及所需的必要组件，对于此内容您可以随意更改。
+
+* **一言以蔽之**：只要不盈利你随便改
 
 ---
 
-## ⭐ Star History Trend
+## 🤝 贡献与反馈
+
+欢迎提交 Issue / Pull Request。  
+如果你遇到问题，建议附上运行日志与 `config.toml`（注意隐藏隐私路径）。
+
+---
+
+## ⭐ Star 历史趋势
 
 <div align="center">
   <img src="https://api.star-history.com/svg?repos=quanmouren/MouseEngine&type=Date" width="100%">

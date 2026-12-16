@@ -19,10 +19,10 @@ except Exception:
 from Tlog import TLog
 from getWallpaperConfig import 获取当前壁纸列表
 from mouses import get_current_monitor_index_minimal
-from setMouse import 设置鼠标指针
+from setMouse import 设置鼠标指针, 清理失效光标注册表
 from Initialize import initialize_config
 
-initialize_config()
+ANONYMOUS_STATISTICS_ID = None
 
 def initialize_anonymous_statistics_id():
     """启动时按本地日期更新匿名统计识别码，保留其他临时数据。"""
@@ -60,8 +60,6 @@ def initialize_anonymous_statistics_id():
         return None
 
 
-ANONYMOUS_STATISTICS_ID = initialize_anonymous_statistics_id()
-
 def 发送匿名统计():
     statistics_log = TLog("匿名统计")
     try:
@@ -96,6 +94,8 @@ PROJECT_ROOT = get_project_root()
 stop_flag = threading.Event()
 global_threads = []
 TRAY_ICON = None
+SINGLE_INSTANCE_MUTEX_NAME = "Local\\MouseEngine_SingleInstance"
+_single_instance_mutex = None
 initial_loading_done = False
 last_in_whitelist = None
 pause_flag = threading.Event()  # 跟踪上一次焦点窗口是否在白名单中
@@ -229,19 +229,25 @@ def load_toml_utf8(path):
         return toml.load(f)
 
 
-def apply_cursor_paths_once(cursor_paths, log_func=None):
+def apply_cursor_paths_once(cursor_paths, log_func=None, force=False):
     global last_runtime_cursor_paths
     logger = log_func or log
     signature = tuple(str(path or "") for path in cursor_paths)
 
     with RUNTIME_APPLY_LOCK:
-        if signature == last_runtime_cursor_paths:
+        if not force and signature == last_runtime_cursor_paths:
             logger.debug("目标光标组未变化，跳过重复设置")
             return True
         ok = 设置鼠标指针(list(signature))
         if ok:
             last_runtime_cursor_paths = signature
         return ok
+
+
+def reset_runtime_cursor_cache():
+    global last_runtime_cursor_paths
+    with RUNTIME_APPLY_LOCK:
+        last_runtime_cursor_paths = None
 
 
 def save_main_config(config_data):
@@ -496,6 +502,7 @@ def toggle_pause(icon=None, item=None):
     if get_specified_mouse_group():
         clear_specified_mouse_group()
         pause_flag.clear()
+        reset_runtime_cursor_cache()
         log.info("已解除指定光标组暂停，程序继续运行")
         try:
             触发刷新(target_wallpaper_id=None, changed_monitor_index=None)
@@ -503,7 +510,12 @@ def toggle_pause(icon=None, item=None):
             log.error(f"解除指定光标组暂停后刷新失败: {e}")
     elif pause_flag.is_set():
         pause_flag.clear()
+        reset_runtime_cursor_cache()
         log.info("已解除暂停，程序继续运行")
+        try:
+            触发刷新(target_wallpaper_id=None, changed_monitor_index=None)
+        except Exception as e:
+            log.error(f"解除暂停后刷新失败: {e}")
     else:
         pause_flag.set()
         log.info("已暂停，监听器停止工作")
@@ -1343,7 +1355,128 @@ def 运行占用监控():
     monitor_log.info("监控任务结束。")
 
 
+def acquire_single_instance_mutex():
+    """创建命名互斥锁，防止重复启动多个托盘实例，并供安装器检测运行状态。"""
+    global _single_instance_mutex
+    if os.name != "nt":
+        return True
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_bool
+
+        ctypes.set_last_error(0)
+        handle = kernel32.CreateMutexW(None, False, SINGLE_INSTANCE_MUTEX_NAME)
+        last_error = ctypes.get_last_error()
+        if not handle:
+            if last_error == 5:  # ERROR_ACCESS_DENIED: 已有更高权限实例在运行
+                log.info("检测到高权限 MouseEngine 实例已在运行中，退出重复实例。")
+                return False
+            log.warning(f"创建单实例互斥锁失败: win32_error={last_error}")
+            return True
+        if last_error == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
+            log.info("检测到 MouseEngine 已在运行中，退出重复实例。")
+            return False
+        _single_instance_mutex = handle
+        return True
+    except Exception as e:
+        log.warning(f"单实例互斥锁检查异常，继续运行: {e}")
+        return True
+
+
+def _focus_window_by_title(window_title: str) -> bool:
+    if os.name != "nt" or not window_title:
+        return False
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+        user32.FindWindowW.restype = ctypes.c_void_p
+        user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        user32.ShowWindow.restype = ctypes.c_bool
+        user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+        user32.SetForegroundWindow.restype = ctypes.c_bool
+        user32.IsIconic.argtypes = [ctypes.c_void_p]
+        user32.IsIconic.restype = ctypes.c_bool
+
+        hwnd = user32.FindWindowW(None, window_title)
+        if not hwnd:
+            return False
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        else:
+            user32.ShowWindow(hwnd, 5)  # SW_SHOW
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception as e:
+        log.debug(f"激活已有窗口失败 ({window_title}): {e}")
+        return False
+
+
+def is_silent_autostart_launch(argv=None) -> bool:
+    args = sys.argv[1:] if argv is None else argv
+    return any(str(arg).strip().lower() in ("--autostart", "--silent") for arg in args)
+
+
+def open_primary_ui():
+    """按配置打开主界面（默认 NewUI；关闭新版 UI 时打开旧版主界面），已打开则置顶。"""
+    use_new_menu = True
+    try:
+        config_data = load_main_config()
+        use_new_menu = bool(config_data.get("config", {}).get("use_new_menu", True))
+    except Exception as e:
+        log.error(f"读取 use_new_menu 失败，默认按新版 UI 处理: {e}")
+
+    if _focus_window_by_title("MouseEngine"):
+        return
+
+    if use_new_menu:
+        open_mouseengine_ui()
+    else:
+        open_bind_mouse_gui()
+
+
+def handle_duplicate_instance_launch(silent_start: bool = False):
+    """重复启动 MouseEngine 时：非自启模式激活已有界面或拉起主 UI；自启模式静默退出。"""
+    if silent_start:
+        return
+
+    if not os.path.exists(CONFIG_FILE_PATH):
+        _focus_window_by_title("欢迎！应用程序配置向导")
+        return
+
+    open_primary_ui()
+
+
+def release_single_instance_mutex():
+    global _single_instance_mutex
+    if _single_instance_mutex and os.name == "nt":
+        try:
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_bool
+            kernel32.CloseHandle(_single_instance_mutex)
+        except Exception:
+            pass
+        finally:
+            _single_instance_mutex = None
+
+
 if __name__ == "__main__":
+    silent_start = is_silent_autostart_launch()
+
+    if not acquire_single_instance_mutex():
+        handle_duplicate_instance_launch(silent_start=silent_start)
+        sys.exit(0)
+
+    initialize_config()
+    ANONYMOUS_STATISTICS_ID = initialize_anonymous_statistics_id()
+
+    # 启动前清理注册表中已失效的光标路径，避免外部触发 SPI_SETCURSORS 时光标卡死在隐藏状态
+    清理失效光标注册表()
+
     # 启动后台线程
     t1 = start_thread(playliststate监听, "PlayliststateListener")
     t2 = None
@@ -1357,6 +1490,13 @@ if __name__ == "__main__":
         t6 = start_thread(发送匿名统计, "AnonymousStatistics")
 
     log.info("所有后台线程已启动。")
+
+    # 用户主动启动（非开机自启）时自动打开主 UI；首次启动则在 WelcomeUI 初始化完成后打开
+    if not silent_start:
+        log.info("用户主动启动，自动打开主界面。")
+        open_primary_ui()
+    else:
+        log.info("检测到 --autostart 自启动参数，静默驻留系统托盘。")
 
     # 启动系统托盘
     tray_icon = setup_pystray_icon()
@@ -1378,7 +1518,7 @@ if __name__ == "__main__":
             stop_flag.set()
 
     log.info("等待后台线程结束...")
-    for t in [t1, t2, t3]:
+    for t in [t1, t2, t3, t4, t5]:
         if t and t.is_alive():
             log.info(f"正在等待 {t.name} 退出...")
             t.join(timeout=5)
@@ -1402,8 +1542,10 @@ if __name__ == "__main__":
             设置鼠标指针(mouse_values)
             log.info("已恢复为默认鼠标组")
         else:
+            清理失效光标注册表()
             log.debug("默认鼠标组配置文件不存在，跳过恢复操作")
     except Exception as e:
         log.error(f"恢复默认鼠标组失败: {e}")
 
+    release_single_instance_mutex()
     log.info("程序已安全退出。")

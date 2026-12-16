@@ -19,8 +19,6 @@ try:
 except ImportError:
     winreg = None
 
-log.on_DEBUG = True
-
 
 def get_version_from_path(exe_path):
     version_file = os.path.join(os.path.dirname(exe_path), "version.toml")
@@ -253,11 +251,11 @@ class UpgradeApi:
             if os.path.exists(version_path):
                 import toml
                 version_data = toml.load(version_path)
-                return version_data.get("__version__", "V1.0")
-            return "V1.0"
+                return version_data.get("__version__", "V1.2")
+            return "V1.2"
         except Exception as e:
             log.error(f"获取版本失败: {e}")
-            return "V1.0"
+            return "V1.2"
 
     def cleanup_old_versions(self):
         try:

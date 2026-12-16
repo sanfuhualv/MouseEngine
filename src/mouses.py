@@ -25,8 +25,8 @@ import pyautogui
 
 log = TLog("mouses")
 
-CONFIG_PATH = "config.toml"
-MOUSE_BASE_PATH = "mouses"
+CONFIG_PATH = resolve_path("config.toml")
+MOUSE_BASE_PATH = resolve_path("mouses")
 
 
 def _today_str():

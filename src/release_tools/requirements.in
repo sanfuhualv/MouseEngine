@@ -1,0 +1,5 @@
+-r ../requirements.txt
+PyInstaller==6.16.0
+pyinstaller-hooks-contrib==2025.9
+setuptools==80.9.0
+wheel==0.45.1

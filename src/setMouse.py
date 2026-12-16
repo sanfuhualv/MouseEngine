@@ -157,6 +157,25 @@ def _load_native_cursor_dll():
             ctypes.POINTER(wintypes.DWORD),
         ]
         dll.me_apply_system_cursors.restype = ctypes.c_int
+
+        sync_func = getattr(dll, "me_sync_cursor_registry", None)
+        if sync_func is not None:
+            sync_func.argtypes = [
+                ctypes.POINTER(ctypes.c_wchar_p),
+                ctypes.c_int,
+                ctypes.POINTER(wintypes.DWORD),
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            sync_func.restype = ctypes.c_int
+
+        sanitize_func = getattr(dll, "me_sanitize_cursor_registry", None)
+        if sanitize_func is not None:
+            sanitize_func.argtypes = [
+                ctypes.POINTER(wintypes.DWORD),
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            sanitize_func.restype = ctypes.c_int
+
         _native_cursor_dll = dll
         return dll
     except Exception as e:
@@ -195,6 +214,67 @@ def _设置鼠标指针_native(resolved_paths):
     return False
 
 
+def _同步光标注册表_native(resolved_paths):
+    dll = _load_native_cursor_dll()
+    if dll is None:
+        return False
+
+    sync_func = getattr(dll, "me_sync_cursor_registry", None)
+    if sync_func is None:
+        log.debug("setMouse.dll 未导出 me_sync_cursor_registry，跳过注册表同步")
+        return False
+
+    values = [str(path or "") for path in resolved_paths[:len(CURSOR_ORDER_MAPPING)]]
+    array_type = ctypes.c_wchar_p * len(values)
+    path_array = array_type(*values)
+    failed_index = wintypes.DWORD(0)
+    last_error = wintypes.DWORD(0)
+
+    ok = sync_func(
+        path_array,
+        len(values),
+        ctypes.byref(failed_index),
+        ctypes.byref(last_error),
+    )
+    if ok:
+        log.debug("已同步系统光标注册表兜底")
+        return True
+
+    failed_name = CURSOR_ORDER_MAPPING[failed_index.value] if failed_index.value < len(CURSOR_ORDER_MAPPING) else "未知"
+    log.error(
+        f"native 同步光标注册表失败: index={failed_index.value}, "
+        f"name={failed_name}, win32_error={last_error.value}"
+    )
+    return False
+
+
+def 清理失效光标注册表() -> int:
+    """清理 HKCU\\Control Panel\\Cursors 中指向不存在文件的残留路径。"""
+    dll = _load_native_cursor_dll()
+    if dll is None:
+        if _native_cursor_load_error:
+            log.error(f"native 光标接口不可用，无法清理注册表: {_native_cursor_load_error}")
+        return -1
+
+    sanitize_func = getattr(dll, "me_sanitize_cursor_registry", None)
+    if sanitize_func is None:
+        log.debug("setMouse.dll 未导出 me_sanitize_cursor_registry，跳过失效注册表清理")
+        return 0
+
+    cleaned_count = wintypes.DWORD(0)
+    last_error = wintypes.DWORD(0)
+    ok = sanitize_func(ctypes.byref(cleaned_count), ctypes.byref(last_error))
+    if not ok:
+        log.error(f"清理失效光标注册表失败: win32_error={last_error.value}")
+        return -1
+
+    if cleaned_count.value > 0:
+        log.info(f"已清理 {cleaned_count.value} 个失效的系统光标注册表项")
+    else:
+        log.debug("系统光标注册表检查通过，无失效路径")
+    return int(cleaned_count.value)
+
+
 def 设置鼠标指针(cursor_paths):
     log.debug(f"收到样式: {cursor_paths}")
 
@@ -205,7 +285,12 @@ def 设置鼠标指针(cursor_paths):
         log.debug("默认鼠标组未启用")
 
     resolved_paths = _resolve_cursor_paths(cursor_paths, enable_default)
-    return _设置鼠标指针_native(resolved_paths)
+    if not _设置鼠标指针_native(resolved_paths):
+        return False
+
+    # 内存立即生效后，同步写入注册表作为外部 SPI_SETCURSORS 恢复时的兜底
+    _同步光标注册表_native(resolved_paths)
+    return True
 
 
 if __name__ == "__main__":

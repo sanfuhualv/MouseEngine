@@ -17,6 +17,8 @@ crates/zig/*
 src/temp_storage.toml
 软著v1.0/
 src/*.spec
+!src/MouseEngine.spec
+src/.build-venv/
 src/build
 打包版本/
 promo-video/

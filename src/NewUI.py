@@ -38,7 +38,7 @@ def run():
         "MouseEngine",
         html_file,
         js_api=api,
-        width=1120,
+        width=1180,
         height=820,
         easy_drag=True,
         resizable=True,

@@ -138,12 +138,12 @@ class SettingsApi:
             shortcut_path = os.path.join(startup_folder, 'MouseEngine.lnk')
             
             if enabled:
-                # 尝试多个可能的路径查找 MouseEngine.exe
+                # 优先在当前程序根目录查找 MouseEngine.exe
                 possible_paths = [
-                    # 尝试在项目根目录的上级目录
-                    os.path.join(os.path.dirname(get_project_root()), "MouseEngine.exe"),
-                    # 尝试在项目根目录
+                    # 优先当前程序根目录（打包版即 exe 同级目录）
                     os.path.join(get_project_root(), "MouseEngine.exe"),
+                    # 兼容开发目录结构或嵌套目录
+                    os.path.join(os.path.dirname(get_project_root()), "MouseEngine.exe"),
                     # 尝试在当前工作目录
                     os.path.join(os.getcwd(), "MouseEngine.exe"),
                     # 尝试在当前文件所在目录
@@ -160,10 +160,11 @@ class SettingsApi:
                     log.error(f"未找到 MouseEngine.exe。尝试的路径: {possible_paths}")
                     return False
                 
-                # 创建快捷方式
+                # 创建快捷方式（带 --autostart 参数，开机自启时静默驻留托盘不弹出 UI）
                 shell = win32com.client.Dispatch('WScript.Shell')
                 shortcut = shell.CreateShortcut(shortcut_path)
                 shortcut.TargetPath = exe_path
+                shortcut.Arguments = "--autostart"
                 shortcut.WorkingDirectory = os.path.dirname(exe_path)
                 shortcut.Description = "MouseEngine 自启动"
                 shortcut.Save()
@@ -593,11 +594,11 @@ class SettingsApi:
             version_path = resolve_path("version.toml")
             if os.path.exists(version_path):
                 version_data = toml.load(version_path)
-                return version_data.get("__version__", "V1.0")
-            return "V1.0"
+                return version_data.get("__version__", "V1.2")
+            return "V1.2"
         except Exception as e:
             log.error(f"获取版本失败: {e}")
-            return "V1.0"
+            return "V1.2"
 
 
     def get_cursor_groups(self):
